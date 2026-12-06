@@ -80,9 +80,17 @@ export class DeclarationResolver {
     const aliases = qualified ? [] : this.rows(`MATCH (:Declaration)-[e:EXPORTS]->(d:Declaration) WHERE e.name = $name RETURN ${columns()}`, { name })
       .filter((row) => text(row, 'container').endsWith('#<module>'));
     const normalized = unique([...declarations, ...aliases].map((row) => this.record(row)));
-    if (normalized.length === 0) throw new DeclarationError('unresolvable-symbol', `No declaration matches ${name}`);
+    if (normalized.length === 0) throw new DeclarationError('unresolvable-symbol', `No declaration matches ${name} under ${this.root}${this.nearNames(name)}`);
     if (normalized.length > 1) throw new DeclarationError('ambiguous-symbol', `${name} is ambiguous`, normalized.map((item) => item.address));
     return normalized[0]!;
+  }
+
+  /** Up to five declaration names containing the missing name's last segment, so a wrong guess or a wrong root shows itself. */
+  private nearNames(name: string): string {
+    const part = name.slice(name.lastIndexOf('.') + 1).toLowerCase();
+    if (part.length === 0) return '';
+    const near = [...new Set(this.rows('MATCH (d:Declaration) WHERE lower(d.name) CONTAINS $part AND d.name <> \'<module>\' RETURN d.qname AS qname ORDER BY size(d.name) LIMIT 5', { part }).map((row) => text(row, 'qname')))];
+    return near.length > 0 ? `. Nearest names: ${near.join(', ')}` : '. No declaration name contains it; check that --root is the right repository';
   }
 
   fromSyntax(file: string, declaration: SyntaxDeclaration): DeclarationRecord {
