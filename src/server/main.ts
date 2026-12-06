@@ -125,6 +125,7 @@ async function main(): Promise<void> {
   };
   const toolError = (code: string, message: string, next: string): ToolError => ({ category: 'tool', code, message, logPath: paths.log, next });
   const loadFailure = (error: unknown): ToolError => {
+    if (error instanceof Error && /libssl|libcrypto/.test(error.message)) return { ...toolError('native-module-broken', 'The index database library could not load OpenSSL 3.', 'macOS: brew install openssl@3. Linux: install the OpenSSL 3 runtime package. Then retry.'), received: error.message.split('\n')[0] };
     if (!(error instanceof StoreRecoveryError)) return ({ ...toolError('project-load-failed', 'TypeScript could not load the workspace project.', 'Pass --root at a repository or package directory with a tsconfig.json, or read the log.'), received: error instanceof Error ? error.message : String(error) });
     append(paths, `store recovery failed: ${error.message}`);
     return error.preserved === undefined

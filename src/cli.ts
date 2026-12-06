@@ -46,12 +46,13 @@ function anchorOperands(invocation: Invocation): Invocation {
   if (invocation.declaration.handler !== 'outline' && invocation.declaration.handler !== 'check') return invocation;
   const operands = invocation.input.args.filter((input) => !/[*?[{]/.test(input));
   if (invocation.root === undefined) {
-    if (findProjectRoot(invocation.cwd) !== undefined) return invocation;
+    const cwdRoot = findProjectRoot(invocation.cwd);
+    if (cwdRoot !== undefined && existsSync(path.join(cwdRoot, 'tsconfig.json'))) return invocation;
     for (const input of operands) {
       const file = path.resolve(invocation.cwd, input);
       if (!existsSync(file)) continue;
       const root = findProjectRoot(statSync(file).isDirectory() ? file : path.dirname(file));
-      if (root !== undefined) return { ...invocation, root };
+      if (root !== undefined && (cwdRoot === undefined || root !== cwdRoot)) return { ...invocation, root };
     }
     return invocation;
   }
